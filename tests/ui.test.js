@@ -57,3 +57,20 @@ test('首页自动打开唯一或最后使用的项目，项目列表仍能新�
  d.click('delete-project');assert.match(d.node('.base .top').innerHTML,/第二项目/);
  d.click('delete-project');assert.match(d.node('.base .main').innerHTML,/新建项目/);
 });
+test('实际与计划预览独立显示：实际灰块、预览浅色，真实已下单始终实色',()=>{
+ const a=run();a.click('new-project');assert.doesNotMatch(a.node('.sheet .main').innerHTML,/name="sold"/);
+ a.submit('project',{name:'测试计划',rule:'3',target:'10',days:'3',startDate:'2026-12-31',price:'3.02',platform:'闲鱼',feeRate:'0.6'});
+ const html=()=>a.node('.base .main').innerHTML;
+ const countClass=(cls)=>(html().match(new RegExp('class="tile '+cls,'g'))||[]).length;
+ let state=a.read();assert.equal(state.projects[0].sold,10);assert.equal(M.stats(state.projects[0],state.records).income,3020);
+ assert.equal(countClass('plan'),0);a.click('plan-view');assert.equal(countClass('plan'),30);
+ a.click('new-record');a.submit('record',{pid:'1',day:'1',source:'测试',coupon:'2',cost:'0.01',qty:'1'});
+ assert.equal(countClass('done'),1);assert.equal(countClass('plan'),29);
+ a.click('view',{view:'account'});assert.equal(countClass('plan'),29);
+ a.click('plan-view');assert.equal(countClass('done'),1);assert.equal(countClass('plan'),0);
+ a.click('plan-view');a.click('edit-plan');assert.match(a.node('.sheet .main').innerHTML,/30 \/ 30/);
+ a.submit('plan',{'1:1':'2','1:2':'2','2:1':'2'});assert.equal(countClass('plan'),5);assert.equal(a.read().records.length,1);
+ const b=run(a.saved);assert.doesNotMatch(b.node('.base .main').innerHTML,/class="tile plan/);
+ b.click('projects');b.click('new-project');b.submit('project',{name:'自用',rule:'3',target:'5',days:'3',startDate:'2026-12-31',price:'',platform:'闲鱼',feeRate:'0.6'});
+ state=b.read();assert.equal(state.projects[1].sold,0);assert.equal(M.stats(state.projects[1],state.records).profit,null);
+});

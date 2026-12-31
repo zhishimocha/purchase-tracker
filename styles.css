@@ -137,3 +137,13 @@ html,body{margin:0;height:100%;background:#f7f8f7}body{overscroll-behavior:none}
 #purchase-app .choice-check{font-size:12px;line-height:1;width:0;overflow:hidden;flex-shrink:0}
 #purchase-app .account-choice.selected .choice-check{width:12px}
 #purchase-app .primary:disabled{opacity:.45;cursor:not-allowed}
+
+/* The actual view is neutral; preview mode overlays only planned orders. */
+#purchase-app .view-tools{gap:8px}
+#purchase-app .view-tools .plan-toggle{min-width:44px;min-height:44px;flex-shrink:0;padding:0 7px;border-radius:8px;font-size:13px;font-weight:500;color:#6b746f}
+#purchase-app .view-tools .plan-toggle.active{background:#e0ece5;color:#315f4f;font-weight:650}
+#purchase-app .view-tools .icon-btn{color:#426e61}
+#purchase-app .plan-summary{display:flex;align-items:center;justify-content:space-between;padding:8px 4px 12px;color:#626a64}
+#purchase-app .plan-summary strong{font-size:15px;color:#426e61}
+#purchase-app .view-tools .switch{gap:6px}
+#purchase-app .view-tools .switch button{white-space:nowrap;padding-inline:3px}
