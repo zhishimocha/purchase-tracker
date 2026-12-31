@@ -8,7 +8,7 @@
     try{const raw=localStorage.getItem(storageKey);if(raw)state=M.validate(JSON.parse(raw));}catch{storageError='无法读取本机数据，请先导入备份恢复。';storageBlocked=true;}
     let {accounts,projects,records,seq,view}=state;
     let pid=projects[0]?.id||null,page='projects',modal=null,formData=null;
-    function snapshot(){return {schemaVersion:M.version,accounts,projects,records,seq,view};}
+    function snapshot(){return {schemaVersion:M.version,paletteVersion:M.paletteVersion,accounts,projects,records,seq,view};}
     function persist(){if(storageBlocked)return false;try{localStorage.setItem(storageKey,JSON.stringify(M.validate(snapshot())));storageError='';return true;}catch(e){storageError='保存失败，请导出备份后检查浏览器存储空间。';return false;}}
     function saveRender(){persist();render();}
     const paths={'chevron-left':'M15 18l-6-6 6-6','chevron-right':'M9 18l6-6-6-6','pencil':'M16 3l5 5L8 21H3v-5L16 3z M13 6l5 5','settings':'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M10 2h4l1 3 3 1 3 3-1 3 1 3-3 3-3 1-1 3h-4l-1-3-3-1-3-3 1-3-1-3 3-3 3-1z','x':'M6 6l12 12M18 6L6 18','plus':'M12 5v14M5 12h14','package':'M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4M12 11v10','layers':'M12 3L2 8l10 5 10-5z M2 12l10 5 10-5M2 16l10 5 10-5'};
@@ -92,7 +92,7 @@
       if(a==='edit-record'){let r=records.find(r=>r.id===+b.dataset.id);modal='record-form';formData={...r};render();return;}
       if(a==='delete-record'){if(b.dataset.confirm==='yes'){records=records.filter(r=>r.id!==formData.id);modal=null;saveRender();}else{b.dataset.confirm='yes';b.textContent='确认删除';}return;}
       if(a==='new-project'||a==='edit-project'){modal='project-form';formData=a==='edit-project'?{...project()}:{name:'',rule:3,target:1,days:3,startDate:M.today(),price:'',sold:'',platform:'闲鱼',feeRate:.6};render();return;}
-      if(a==='new-account'||a.startsWith('edit-account:')){modal='account-form';formData=a==='new-account'?{name:'',color:palette[accounts.length%palette.length]}:{...acc(+a.split(':')[1])};render();return;}
+      if(a==='new-account'||a.startsWith('edit-account:')){modal='account-form';formData=a==='new-account'?{name:'',color:M.nextColor(accounts)}:{...acc(+a.split(':')[1])};render();return;}
       if(a==='edit-plan'){modal='plan';render();return;}
       if(a==='delete-project'){if(confirm('删除项目及其全部记录？此操作无法撤销。')){projects=projects.filter(p=>p.id!==pid);records=records.filter(r=>r.pid!==pid);pid=null;page='projects';modal=null;saveRender();}return;}
       if(a==='export'){const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot(),null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='采购备份-'+M.today()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return;}

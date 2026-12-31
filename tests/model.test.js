@@ -17,3 +17,14 @@ test('常用实际支付金额：项目优先、次数优先、并列取最近�
  const r=[{id:1,pid:1,cost:.01},{id:2,pid:1,cost:.01},{id:3,pid:1,cost:0},{id:4,pid:2,cost:.03},{id:5,pid:2,cost:0}];
  assert.equal(M.defaultCost(r,1),'0.01');assert.equal(M.defaultCost(r,2),'0.00');assert.equal(M.defaultCost(r,3),'0.00');assert.equal(M.defaultCost([],1),'');
 });
+test('新版清透色卡颜色唯一，黄色与青色在前、紫色在末；默认账号映射独立且兼容旧数据',()=>{
+ assert.equal(M.palette.length,8);assert.equal(new Set(M.palette).size,8);
+ assert.deepEqual(M.palette.slice(0,2),['#F1D478','#82C9CA']);assert.equal(M.palette.at(-1),'#B9AAD9');
+ const {state,p}=fixture();add(state,p,1,1,1);
+ delete state.paletteVersion;state.accounts[0].color='#F28F93';state.accounts[1].color='#123456';state.accounts[2].color='#B5A0D5';state.accounts[3].color='#F6D65B';
+ const migrated=M.validate(state);
+ assert.deepEqual(migrated.accounts.map(a=>a.color),['#E99DAE','#123456','#B9AAD9','#F1D478']);
+ assert.deepEqual(migrated.records,state.records);assert.deepEqual(migrated.projects,state.projects);
+ migrated.accounts[0].color='#F28F93';assert.equal(M.validate(migrated).accounts[0].color,'#F28F93');
+ assert.ok(!migrated.accounts.some(a=>a.color===M.nextColor(migrated.accounts)));
+});

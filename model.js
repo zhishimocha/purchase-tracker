@@ -4,7 +4,11 @@
   else root.PurchaseModel = model;
 })(typeof globalThis === "object" ? globalThis : this, function () {
   "use strict";
-  const palette = ["#F28F93","#71C9D3","#B5A0D5","#F6D65B","#91C9A6","#EA9DCE","#8FADEB","#F1AE85","#76C5B8","#B7C6EF","#E0A5D1","#CBDB78"];
+  const palette = ["#F1D478","#82C9CA","#9ACBA2","#BAC2CD","#EFB18B","#94B9E3","#E99DAE","#B9AAD9"];
+  const defaultColors = ["#E99DAE","#82C9CA","#B9AAD9","#F1D478"];
+  const oldDefaultColors = ["#F28F93","#71C9D3","#B5A0D5","#F6D65B"];
+  const paletteVersion = 2;
+  const nextColor = accounts => palette.find(c=>!accounts.some(a=>a.color.toUpperCase()===c))||palette[accounts.length%palette.length];
   const version = 1;
   const cents = value => Math.round(Number(value) * 100);
   const money = value => "¥" + (value / 100).toFixed(2);
@@ -24,7 +28,7 @@
     return Math.floor((new Date(date+"T00:00:00Z")-new Date(start+"T00:00:00Z"))/86400000)+1;
   }
   function initial() {
-    return {schemaVersion:version,accounts:palette.slice(0,4).map((color,i)=>({id:i+1,name:(i+1)+"号",color})),projects:[],records:[],seq:1,view:"day"};
+    return {schemaVersion:version,paletteVersion,accounts:defaultColors.map((color,i)=>({id:i+1,name:(i+1)+"号",color})),projects:[],records:[],seq:1,view:"day"};
   }
   function buildPlan(p, accounts) {
     const plan = {};
@@ -97,7 +101,16 @@
     const result=JSON.parse(JSON.stringify(raw));
     result.seq=Math.max(1,Number.isSafeInteger(raw.seq)?raw.seq:1,...raw.records.map(r=>r.id+1));
     result.view=raw.view==="account"?"account":"day";
+    // Migrate only legacy colors that exactly match the original default for that account.
+    // Do not change any user-assigned custom color or record.
+    if(raw.paletteVersion!==paletteVersion){
+      for(const a of result.accounts){
+        const index=a.id-1;
+        if(index>=0&&index<oldDefaultColors.length&&a.color.toUpperCase()===oldDefaultColors[index])a.color=defaultColors[index];
+      }
+    }
+    result.paletteVersion=paletteVersion;
     return result;
   }
-  return {version,palette,cents,money,today,dateFor,dayFor,initial,buildPlan,planned,redemptions,defaultCost,feeCents,stats,validate};
+  return {version,palette,paletteVersion,nextColor,cents,money,today,dateFor,dayFor,initial,buildPlan,planned,redemptions,defaultCost,feeCents,stats,validate};
 });

@@ -78,8 +78,8 @@
     #purchase-app .account-row{display:flex;align-items:center;gap:12px;padding:2px 0;border-bottom:1px solid var(--line)}
     #purchase-app .account-row:last-child{border:0}
     #purchase-app .account-color{width:26px;height:26px;border-radius:7px;flex-shrink:0}
-    #purchase-app .palette{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin:8px 0 20px}
-    #purchase-app .swatch{border-radius:11px;min-height:38px;aspect-ratio:1/1;display:grid;place-items:center;color:white;font-weight:600}
+    #purchase-app .palette{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0 16px}
+    #purchase-app .swatch{border-radius:10px;min-height:44px;aspect-ratio:1.2;display:grid;place-items:center;color:#35433f;font-weight:600}
     #purchase-app .choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
     #purchase-app .choice{min-height:44px;background:#f3f5f4;border-radius:10px;font-size:13px}
     #purchase-app .choice.selected{background:#e0ece5;color:#426e61;font-weight:600}
