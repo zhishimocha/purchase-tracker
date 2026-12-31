@@ -1,0 +1,107 @@
+
+  (function(){
+    const root=document.getElementById('purchase-app');
+    let renderingModal=false; const $=s=>root.querySelector((renderingModal&&['.top','.main'].includes(s)?'.sheet ':(!renderingModal&&['.top','.main'].includes(s)?'.base ':''))+s);
+    const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const M=PurchaseModel, palette=M.palette,storageKey='purchase-tracker:v1';
+    let state=M.initial(),storageError='',storageBlocked=false;
+    try{const raw=localStorage.getItem(storageKey);if(raw)state=M.validate(JSON.parse(raw));}catch{storageError='无法读取本机数据，请先导入备份恢复。';storageBlocked=true;}
+    let {accounts,projects,records,seq,view}=state;
+    let pid=projects[0]?.id||null,page='projects',modal=null,formData=null;
+    function snapshot(){return {schemaVersion:M.version,accounts,projects,records,seq,view};}
+    function persist(){if(storageBlocked)return false;try{localStorage.setItem(storageKey,JSON.stringify(M.validate(snapshot())));storageError='';return true;}catch(e){storageError='保存失败，请导出备份后检查浏览器存储空间。';return false;}}
+    function saveRender(){persist();render();}
+    const paths={'chevron-left':'M15 18l-6-6 6-6','chevron-right':'M9 18l6-6-6-6','pencil':'M16 3l5 5L8 21H3v-5L16 3z M13 6l5 5','settings':'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M10 2h4l1 3 3 1 3 3-1 3 1 3-3 3-3 1-1 3h-4l-1-3-3-1-3-3 1-3-1-3 3-3 3-1z','x':'M6 6l12 12M18 6L6 18','plus':'M12 5v14M5 12h14','package':'M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4M12 11v10','layers':'M12 3L2 8l10 5 10-5z M2 12l10 5 10-5M2 16l10 5 10-5'};
+    const icon=name=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(paths[name]||paths.package)+'"/></svg>';
+    const money=n=>'¥'+Number(n).toFixed(2);
+    const project=()=>projects.find(p=>p.id===pid);
+    const acc=id=>accounts.find(a=>a.id===id);
+    const entries=(p=pid)=>records.filter(r=>r.pid===p);
+    const count=(p,a,d)=>entries(p.id).filter(r=>r.aid===a.id&&r.day===d).length;
+    const total=p=>entries(p.id).length;
+    const finished=(p,use)=>M.redemptions(p,records).filter(r=>!use||r.use===use).length;
+    const plan=(p,a,d)=>M.planned(p,a.id,d);
+    const feeAmount=p=>M.feeCents(p)===null?null:M.feeCents(p)/100;
+    const stats=p=>M.stats(p,records);
+    function title(text,left='',right=''){ const el=$('.top'); el.classList.toggle('toolbar-only',!text); el.innerHTML=(left||'<span class="empty" style="width:44px"></span>')+'<h2>'+escape(text)+'</h2>'+(right||'<span class="empty" style="width:44px"></span>');}
+    const actionIcon=(action,name,label)=>'<button type="button" class="icon-btn" data-action="'+action+'" aria-label="'+label+'">'+icon(name)+'</button>';
+    const goBack=()=>actionIcon('back',modal==='account-form'?'chevron-left':'x',modal==='account-form'?'返回账号设置':'关闭');
+    function refreshIcons(){}
+    function dayLabel(d){return '第'+d+'天';}
+    function group(p,a,d){const n=count(p,a,d), planned=plan(p,a,d);const slots=Math.max(p.rule,n,planned);let t='';for(let i=0;i<slots;i++){let state=i<n?(i>=planned?'done extra':'done'):(i<planned?'plan':'');t+='<span class="tile '+state+'" style="--tile:'+a.color+'"></span>'}
+      return '<button type="button" class="heat-group" data-action="group" data-aid="'+a.id+'" data-day="'+d+'" aria-label="'+escape(a.name)+' '+dayLabel(d)+' 下单 '+n+'/'+planned+'">'+t+'</button>'}
+    function heat(p){let h='';let cols=view==='day'?accounts.length:p.days;if(view==='day'){
+      h+='<div class="legend" style="grid-template-columns:repeat('+accounts.length+',minmax(0,1fr))">'+accounts.map(a=>'<span><i class="dot" style="background:'+a.color+'"></i>'+escape(a.name)+'</span>').join('')+'</div>';
+      for(let d=1;d<=p.days;d++){h+='<div class="heat-row"><div class="heat-title"><b>'+dayLabel(d)+'</b></div><div class="heat-grid" style="grid-template-columns:repeat('+accounts.length+',minmax(0,1fr))">'+accounts.map(a=>group(p,a,d)).join('')+'</div></div>'}
+    }else{
+      h+='<div class="legend account-view" style="grid-template-columns:repeat('+p.days+',minmax(0,1fr))">'+Array.from({length:p.days},(_,i)=>'<span>'+dayLabel(i+1)+'</span>').join('')+'</div>';
+      accounts.forEach(a=>{h+='<div class="heat-row"><div class="heat-title"><b><i class="dot" style="background:'+a.color+';margin-right:6px"></i>'+escape(a.name)+'</b></div><div class="heat-grid account-view" style="grid-template-columns:repeat('+p.days+',minmax(0,1fr))">'+Array.from({length:p.days},(_,i)=>group(p,a,i+1)).join('')+'</div></div>'});
+    }return '<div class="heat-scroll"><div class="heat-inner" style="--heat-min:'+ (cols>4?cols*78:0)+'px">'+h+'</div></div>';}
+    function detail(){const p=project(),f=finished(p),n=total(p),s=stats(p);title(p.name,actionIcon('projects','chevron-left','项目列表'),'<div class="toolbar">'+actionIcon('edit-project','pencil','编辑项目')+actionIcon('accounts','settings','设置')+'</div>');
+      let bar='<span class="fill" style="width:'+Math.min(100,f/p.target*100)+'%"></span>';
+      const profit=s.profit===null?'—':M.money(s.profit);
+      $('.main').innerHTML='<section class="panel hero"><div class="summary"><div><div class="muted">攒单完成</div><div class="large">'+f+' <small>/ '+p.target+' 件</small></div></div><div class="right"><div class="muted">下单进度</div><strong>'+n+'/'+p.target*p.rule+'</strong></div></div><div class="progress" aria-label="商品完成进度">'+bar+'</div><div class="money"><div><div class="muted">累计成本</div><strong>'+M.money(s.cost)+'</strong></div><div><div class="muted">订单金额</div><strong>'+M.money(s.income)+'</strong></div><div><div class="muted">利润</div><strong class="accent">'+profit+'</strong></div></div></section><section class="panel"><div class="view-tools"><div class="switch"><button type="button" class="'+(view==='day'?'active':'')+'" data-action="view" data-view="day">按日期</button><button type="button" class="'+(view==='account'?'active':'')+'" data-action="view" data-view="account">按账号</button></div><button type="button" class="quick-add" data-action="new-record" aria-label="记一单">'+icon('plus')+'</button></div>'+heat(p)+'</section>';
+    }
+    function projectList(){title('','', '<div class="toolbar">'+(projects.length?actionIcon('new-project','plus','新建项目'):'')+actionIcon('accounts','settings','设置')+'</div>');$('.main').innerHTML='<section class="panel">'+(projects.length?projects.map(p=>'<button type="button" class="project" data-action="open-project" data-pid="'+p.id+'"><span class="project-mark">'+icon(p.id===1?'package':'layers')+'</span><span class="grow"><span class="name">'+escape(p.name)+'</span><span class="mini-bar">'+'<span class="fill" style="width:'+Math.min(100,finished(p)/p.target*100)+'%"></span>'+'</span></span><span class="right"><strong>'+finished(p)+'/'+p.target+'</strong><br><span class="muted">'+total(p)+'单</span></span>'+icon('chevron-right')+'</button>').join(''):'<div class="empty-state"><button class="primary" data-action="new-project">新建项目</button></div>')+'</section>'}
+    function recordRow(r){let a=acc(r.aid);return '<button type="button" class="record" data-action="edit-record" data-id="'+r.id+'"><i class="dot" style="background:'+a.color+';width:12px;height:12px"></i><span class="grow"><strong style="font-weight:500">'+escape(a.name)+' · '+escape(r.source)+'</strong><br><span class="muted">'+dayLabel(r.day)+' · '+r.use+'</span></span><strong style="font-weight:500">'+money(r.cost)+'</strong>'+icon('chevron-right')+'</button>'}
+    function accountList(){title('账号设置',goBack(),actionIcon('new-account','plus','新增账号'));$('.main').innerHTML='<section class="panel">'+accounts.map(a=>'<div class="account-row"><span class="account-color" style="background:'+a.color+'"></span><span class="grow name">'+escape(a.name)+'</span>'+actionIcon('edit-account:'+a.id,'pencil','编辑'+escape(a.name))+'</div>').join('')+'<div class="settings-actions"><button class="tiny-action" data-action="export">导出备份</button><button class="tiny-action" data-action="import">导入备份</button><input type="file" accept="application/json,.json" id="backup-file" hidden></div></section>'}
+    function field(label,name,type,value,extra=''){return '<div class="field"><label for="pp-'+name+'">'+label+'</label><input id="pp-'+name+'" name="'+name+'" type="'+type+'" value="'+escape(value)+'" '+extra+'></div>'}
+    function select(label,name,items,selected){return '<div class="field"><label for="pp-'+name+'">'+label+'</label><select id="pp-'+name+'" name="'+name+'">'+items.map(([v,l])=>'<option value="'+escape(v)+'" '+(String(v)===String(selected)?'selected':'')+'>'+escape(l)+'</option>').join('')+'</select></div>'}
+    function recordForm(){let r=formData,p=projects.find(x=>x.id===r.pid);title(r.id?'编辑记录':'记一单',goBack());$('.main').innerHTML='<form class="panel" data-form="record">'+select('项目','pid',projects.map(x=>[x.id,x.name]),r.pid)+'<div class="pair">'+select('账号','aid',accounts.map(a=>[a.id,a.name]),r.aid)+select('日期','day',Array.from({length:p.days},(_,i)=>[i+1,dayLabel(i+1)+' · '+M.dateFor(p.startDate,i+1).slice(5)]),r.day)+'</div><div class="switch"><button type="button" class="'+(r.use==='采购'?'active':'')+'" data-action="purpose" data-use="采购">采购</button><button type="button" class="'+(r.use==='自用'?'active':'')+'" data-action="purpose" data-use="自用">自用</button></div>'+(field('红包渠道','source','text',r.source,'list="pp-source-options" required maxlength="24"')+'<datalist id="pp-source-options">'+[...new Set(['88VIP','点淘','淘特','其他',...records.map(x=>x.source)])].map(x=>'<option value="'+escape(x)+'"></option>').join('')+'</datalist>')+'<div class="pair">'+field('红包金额 / 单','coupon','number',r.coupon,'min="0" max="10000000" step="0.01" placeholder="0.00"')+field('实际支付 / 单','cost','number',r.cost,'min="0" max="10000000" step="0.01" required placeholder="0.00"')+'</div>'+(r.id?'':field('下单次数','qty','number',r.qty||1,'min="1" max="30" step="1" required'))+'<div role="alert" class="error"></div><button class="primary" type="submit">保存</button>'+(r.id?'<button type="button" class="danger" data-action="delete-record">删除记录</button>':'')+'</form>';
+    }
+    function projectForm(){let p=formData;title(p.id?'项目设置':'新建项目',goBack());$('.main').innerHTML='<form class="panel" data-form="project">'+field('项目名称','name','text',p.name,'required maxlength="28"')+'<div class="pair">'+field('几单攒成一件','rule','number',p.rule,'min="1" max="30" required')+field('目标件数','target','number',p.target,'min="1" max="1000" required')+'</div>'+'<div class="pair">'+field('开始日期','startDate','date',p.startDate,'required')+field('计划天数','days','number',p.days,'min="1" max="90" required')+'</div>'+'<div class="pair">'+field('售价 / 件','price','number',p.price,'min="0" max="10000000" step="0.01" placeholder="0.00"')+field('销售数量','sold','number',p.sold,'min="0" max="100000" step="1" placeholder="0"')+'</div>'+field('销售平台','platform','text',p.platform||'闲鱼','required maxlength="24" list="pp-platform-options"')+'<datalist id="pp-platform-options"><option value="闲鱼"></option></datalist><div class="pair">'+field('手续费率（%）','feeRate','number',p.feeRate??'','min="0" max="100" step="0.01" placeholder="手续费率"')+'<div class="field"><label>预计手续费</label><output class="fee-output" id="pp-fee-output" aria-live="polite">'+(feeAmount(p)===null?'—':money(feeAmount(p)))+'</output></div></div>'+'<div role="alert" class="error"></div><button class="primary" type="submit">保存</button>'+(p.id?'<button type="button" class="secondary" data-action="edit-plan">调整采购计划</button><button type="button" class="danger" data-action="delete-project">删除项目</button>':'')+'</form>'}
+    function accountForm(){let a=formData;title(a.id?'编辑账号':'新增账号',goBack());$('.main').innerHTML='<form class="panel" data-form="account">'+field('账号名称','name','text',a.name,'required maxlength="12"')+'<div class="field"><label>账号颜色</label><div class="palette">'+palette.map(c=>'<button type="button" data-action="color" data-color="'+c+'" class="swatch" style="background:'+c+'" aria-label="颜色 '+c+'">'+(a.color===c?'✓':'')+'</button>').join('')+'</div></div>'+field('自定义颜色','custom','color',a.color)+'<div role="alert" class="error"></div><button type="submit" class="primary">保存</button></form>'}
+    function groupDetail(){let p=project(),a=acc(formData.aid),d=formData.day,list=entries().filter(r=>r.aid===a.id&&r.day===d);title(a.name+' · '+dayLabel(d),goBack());$('.main').innerHTML='<section class="panel"><div class="summary"><div><div class="large">'+list.length+' <small>/ '+plan(p,a,d)+' 单</small></div></div><div class="right muted">'+p.rule+'单 / 件</div></div>'+group(p,a,d)+'</section><section class="panel">'+(list.length?list.map(recordRow).join(''):'<div class="muted" style="text-align:center;padding:16px 0">暂无下单记录</div>')+'</section><button type="button" class="primary" data-action="group-add">记一单</button>'}
+    function planForm(){const p=project();title('采购计划',goBack());$('.main').innerHTML='<form data-form="plan"><div class="error" role="alert"></div>'+Array.from({length:p.days},(_,i)=>'<section class="panel"><div class="heat-title"><b>'+dayLabel(i+1)+'</b></div>'+accounts.map(a=>'<label class="plan-row"><span><i class="dot" style="background:'+a.color+'"></i> '+escape(a.name)+'</span><input type="number" min="0" max="30000" step="1" required name="'+(i+1)+':'+a.id+'" value="'+plan(p,a,i+1)+'" aria-label="'+escape(a.name)+' 计划单数"></label>').join('')+'</section>').join('')+'<button class="primary" type="submit">保存</button></form>';}
+    function render(){
+      renderingModal=false;
+      if(page==='detail'&&project())detail();else {page='projects';projectList();}if(storageError)$('.main').insertAdjacentHTML('afterbegin','<div class="storage-error" role="alert">'+escape(storageError)+'</div>');
+      const layer=$('.overlay'),base=$('.base');
+      layer.hidden=!modal;base.inert=!!modal;if(!modal){root.querySelector('.sheet .main').innerHTML='';root.querySelector('.sheet .top').innerHTML='';}
+      layer.classList.toggle('compact',modal==='accounts'||modal==='account-form');
+      if(modal){
+        renderingModal=true;
+        if(modal==='accounts')accountList();else if(modal==='record-form')recordForm();else if(modal==='project-form')projectForm();else if(modal==='account-form')accountForm();else if(modal==='group')groupDetail();else if(modal==='plan')planForm();
+        renderingModal=false;
+      }
+      refreshIcons();
+    }
+    function openRecord(aid=accounts[0].id,day=Math.max(1,Math.min(project().days,M.dayFor(project().startDate)))){modal='record-form';formData={pid,aid,day,use:'采购',source:'88VIP',coupon:'2',cost:'',qty:1};render();}
+    function readRecordForm(){let f=$('[data-form="record"]');if(!f)return;let d=new FormData(f);Object.assign(formData,{pid:+d.get('pid'),aid:+d.get('aid'),day:+d.get('day'),source:d.get('source'),coupon:d.get('coupon'),cost:d.get('cost'),qty:+(d.get('qty')||1)});}
+    root.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal){modal=modal==='account-form'?'accounts':null;render();}});
+    root.addEventListener('click',e=>{if(e.target===$('.overlay')){modal=modal==='account-form'?'accounts':null;render();return;}let b=e.target.closest('[data-action]');if(!b||!root.contains(b))return;let a=b.dataset.action;
+      if(a==='projects'){page=a;modal=null;render();return;}if(a==='accounts'){modal='accounts';render();return;}
+      if(a==='back'){modal=modal==='account-form'?'accounts':null;render();return;}
+      if(a==='open-project'){pid=+b.dataset.pid;page='detail';modal=null;render();return;}
+      if(a==='view'){view=b.dataset.view;saveRender();return;}
+      if(a==='group'){if(modal==='group')return;const aid=+b.dataset.aid,day=+b.dataset.day;if(!entries().some(r=>r.aid===aid&&r.day===day)){openRecord(aid,day);return;}modal='group';formData={aid,day};render();return;}
+      if(a==='new-record'){openRecord();return;}
+      if(a==='group-add'){openRecord(formData.aid,formData.day);return;}
+      if(a==='purpose'){readRecordForm();formData.use=b.dataset.use;render();return;}
+      if(a==='edit-record'){let r=records.find(r=>r.id===+b.dataset.id);modal='record-form';formData={...r};render();return;}
+      if(a==='delete-record'){if(b.dataset.confirm==='yes'){records=records.filter(r=>r.id!==formData.id);modal=null;saveRender();}else{b.dataset.confirm='yes';b.textContent='确认删除';}return;}
+      if(a==='new-project'||a==='edit-project'){modal='project-form';formData=a==='edit-project'?{...project()}:{name:'',rule:3,target:1,days:3,startDate:M.today(),price:'',sold:'',platform:'闲鱼',feeRate:.6};render();return;}
+      if(a==='new-account'||a.startsWith('edit-account:')){modal='account-form';formData=a==='new-account'?{name:'',color:palette[accounts.length%palette.length]}:{...acc(+a.split(':')[1])};render();return;}
+      if(a==='edit-plan'){modal='plan';render();return;}
+      if(a==='delete-project'){if(confirm('删除项目及其全部记录？此操作无法撤销。')){projects=projects.filter(p=>p.id!==pid);records=records.filter(r=>r.pid!==pid);pid=null;page='projects';modal=null;saveRender();}return;}
+      if(a==='export'){const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot(),null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='采购备份-'+M.today()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return;}
+      if(a==='import'){$('#backup-file').click();return;}
+      if(a==='color'){formData.name=$('#pp-name').value;formData.color=b.dataset.color;render();}
+    });
+    function updateFeePreview(){const f=$('[data-form="project"]');if(!f)return;const v=new FormData(f),fee=feeAmount({price:+v.get('price')||0,sold:+v.get('sold')||0,feeRate:v.get('feeRate')});$('#pp-fee-output').textContent=fee===null?'—':money(fee);}
+    root.addEventListener('input',e=>{if(modal==='project-form'&&['price','sold','feeRate'].includes(e.target.name))updateFeePreview();});
+    root.addEventListener('change',async e=>{if(e.target.id==='backup-file'){const f=e.target.files[0];if(!f)return;try{const data=M.validate(JSON.parse(await f.text()));if(confirm('导入备份将替换本机现有数据，继续？')){localStorage.setItem(storageKey,JSON.stringify(data));({accounts,projects,records,seq,view}=data);storageBlocked=false;storageError='';pid=null;page='projects';modal=null;render();}}catch(err){alert('导入失败：'+err.message);}return;}if(modal==='project-form'&&e.target.name==='platform'){const rate=$('#pp-feeRate');rate.value=e.target.value.trim()==='闲鱼'?'0.6':'';updateFeePreview();}else if(modal==='record-form'&&e.target.name==='pid'){readRecordForm();formData.day=1;render();}else if(modal==='account-form'&&e.target.name==='custom'){formData.name=$('#pp-name').value;formData.color=e.target.value;render();}});
+    root.addEventListener('submit',e=>{const f=e.target;if(!f.dataset.form)return;e.preventDefault();let d=new FormData(f);if(storageBlocked){f.querySelector('.error').textContent='请先导入有效备份恢复本机数据';return;}
+      if(f.dataset.form==='record'){readRecordForm();let r={...formData,cost:M.cents(formData.cost)/100,coupon:M.cents(formData.coupon)/100,date:M.dateFor(projects.find(p=>p.id===formData.pid).startDate,formData.day)};if(!r.source.trim()||r.cost<0||r.coupon<0){f.querySelector('.error').textContent='请填写有效的金额和渠道';return;}r.source=r.source.trim();if(r.id){records=records.map(x=>x.id===r.id?r:x);}else{for(let i=0;i<r.qty;i++)records.push({...r,id:seq++});}pid=r.pid;page='detail';modal=null;saveRender();}
+      if(f.dataset.form==='project'){const p={...formData,name:d.get('name').trim(),rule:+d.get('rule'),target:+d.get('target'),days:+d.get('days'),startDate:d.get('startDate'),price:+d.get('price')||0,sold:+d.get('sold')||0,platform:d.get('platform').trim(),feeRate:d.get('feeRate')===''?null:+d.get('feeRate')};
+        if(!p.name||!p.platform){f.querySelector('.error').textContent='请输入项目名称和销售平台';return;}
+        if(p.id&&entries(p.id).length&&(p.rule!==project().rule||p.startDate!==project().startDate)){f.querySelector('.error').textContent='已有记录，不能修改开始日期或攒单规则';return;}
+        if(p.id&&entries(p.id).some(r=>r.day>p.days)){f.querySelector('.error').textContent='已有该日期的记录，不能缩短天数';return;}
+        if(p.id){const old=project();if(old.rule!==p.rule||old.days!==p.days||old.target!==p.target)p.plan=M.buildPlan(p,accounts);projects=projects.map(x=>x.id===p.id?p:x);}else{p.id=Math.max(...projects.map(x=>x.id),0)+1;p.plan=M.buildPlan(p,accounts);projects.push(p);}pid=p.id;page='detail';modal=null;saveRender();}
+      if(f.dataset.form==='account'){const a={...formData,name:d.get('name').trim(),color:d.get('custom')};if(!a.name){f.querySelector('.error').textContent='请输入账号名称';return;}if(accounts.some(x=>x.id!==a.id&&x.name===a.name)){f.querySelector('.error').textContent='账号名称已存在';return;}if(a.id){accounts=accounts.map(x=>x.id===a.id?a:x);}else{a.id=Math.max(...accounts.map(x=>x.id),0)+1;accounts.push(a);}modal='accounts';saveRender();}
+      if(f.dataset.form==='plan'){const p=project(),next={};for(const [k,v] of d.entries())next[k]=+v;p.plan=next;modal=null;saveRender();}
+    });
+    render();
+    if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  })();
+  

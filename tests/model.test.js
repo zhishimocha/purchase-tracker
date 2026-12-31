@@ -1,0 +1,15 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const M=require('../model.js');
+function fixture(){
+ const state=M.initial();const p={id:1,name:'测试项目',rule:3,target:10,days:3,startDate:'2026-12-31',price:3.02,sold:10,platform:'闲鱼',feeRate:.6};
+ p.plan=M.buildPlan(p,state.accounts);state.projects.push(p);return {state,p};
+}
+function add(state,p,aid,day,n,use='采购',cost=.01){
+ for(let i=0;i<n;i++)state.records.push({id:state.seq++,pid:p.id,aid,day,date:M.dateFor(p.startDate,day),source:'测试渠道',coupon:2,cost,use});
+}
+test('10件三天计划为12、12、6单',()=>{const {state,p}=fixture();assert.deepEqual([1,2,3].map(d=>state.accounts.reduce((sum,a)=>sum+M.planned(p,a.id,d),0)),[12,12,6]);});
+test('跨天同账号攒单，不跨账号合并',()=>{const {state,p}=fixture();add(state,p,3,1,1);add(state,p,3,2,1);add(state,p,4,2,1);assert.equal(M.stats(p,state.records).finished,0);add(state,p,3,3,1);assert.equal(M.stats(p,state.records).finished,1);});
+test('十件、0.6%费率、成本和利润精确到分',()=>{const {state,p}=fixture();for(let d=1;d<=3;d++)for(const a of state.accounts)add(state,p,a.id,d,M.planned(p,a.id,d));assert.deepEqual(M.stats(p,state.records),{cost:30,income:3020,fee:18,finished:10,ordered:30,profit:2972});assert.deepEqual(M.validate(state),state);});
+test('自用、采购与额外库存的成本区分',()=>{const {state,p}=fixture();p.sold=1;add(state,p,1,1,3,'自用',.05);add(state,p,2,1,3,'采购',.01);add(state,p,3,1,3,'采购',.1);const s=M.stats(p,state.records);assert.equal(s.cost,48);assert.equal(s.profit,297);});
+test('日期跨年和无效备份校验',()=>{const {state,p}=fixture();assert.equal(M.dateFor(p.startDate,2),'2027-01-01');assert.equal(M.dayFor(p.startDate,'2027-01-02'),3);assert.throws(()=>M.validate({...state,accounts:[]}));add(state,p,1,1,1);state.records[0].aid=99;assert.throws(()=>M.validate(state));});
