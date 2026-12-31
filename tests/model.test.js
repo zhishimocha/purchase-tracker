@@ -13,3 +13,7 @@ test('跨天同账号攒单，不跨账号合并',()=>{const {state,p}=fixture()
 test('十件、0.6%费率、成本和利润精确到分',()=>{const {state,p}=fixture();for(let d=1;d<=3;d++)for(const a of state.accounts)add(state,p,a.id,d,M.planned(p,a.id,d));assert.deepEqual(M.stats(p,state.records),{cost:30,income:3020,fee:18,finished:10,ordered:30,profit:2972});assert.deepEqual(M.validate(state),state);});
 test('自用、采购与额外库存的成本区分',()=>{const {state,p}=fixture();p.sold=1;add(state,p,1,1,3,'自用',.05);add(state,p,2,1,3,'采购',.01);add(state,p,3,1,3,'采购',.1);const s=M.stats(p,state.records);assert.equal(s.cost,48);assert.equal(s.profit,297);});
 test('日期跨年和无效备份校验',()=>{const {state,p}=fixture();assert.equal(M.dateFor(p.startDate,2),'2027-01-01');assert.equal(M.dayFor(p.startDate,'2027-01-02'),3);assert.throws(()=>M.validate({...state,accounts:[]}));add(state,p,1,1,1);state.records[0].aid=99;assert.throws(()=>M.validate(state));});
+test('常用实际支付金额：项目优先、次数优先、并列取最近、没有历史留空',()=>{
+ const r=[{id:1,pid:1,cost:.01},{id:2,pid:1,cost:.01},{id:3,pid:1,cost:0},{id:4,pid:2,cost:.03},{id:5,pid:2,cost:0}];
+ assert.equal(M.defaultCost(r,1),'0.01');assert.equal(M.defaultCost(r,2),'0.00');assert.equal(M.defaultCost(r,3),'0.00');assert.equal(M.defaultCost([],1),'');
+});

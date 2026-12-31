@@ -130,3 +130,12 @@ html,body{margin:0;height:100%;background:#f7f8f7}body{overscroll-behavior:none}
 #purchase-app .settings-actions{border-top:1px solid var(--line);margin-top:12px;display:flex;justify-content:space-around}
 #purchase-app .storage-error{padding:10px;color:#b14d4d;background:#fff0ed;font-size:13px}
 @media(min-width:600px){body{background:#eaeeeb}#purchase-app .shell{border-inline:1px solid #e0e5e1}}
+/* Batch account selection shares each account's configured color. */
+#purchase-app .account-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#purchase-app .account-choice{min-width:0;min-height:44px;padding:0 5px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:8px;background:#f1f3f2;color:#5b635f;font-size:13px;white-space:nowrap}
+#purchase-app .account-choice>span:not(.choice-check){overflow:hidden;text-overflow:ellipsis}
+#purchase-app .account-choice .dot{width:8px;height:8px}
+#purchase-app .account-choice.selected{background:color-mix(in srgb,var(--account-color) 42%,white);color:#242827;font-weight:650}
+#purchase-app .choice-check{font-size:12px;line-height:1;width:0;overflow:hidden;flex-shrink:0}
+#purchase-app .account-choice.selected .choice-check{width:12px}
+#purchase-app .primary:disabled{opacity:.45;cursor:not-allowed}

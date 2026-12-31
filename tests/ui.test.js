@@ -7,10 +7,10 @@ const code=fs.readFileSync(require('node:path').join(__dirname,'../app.js'),'utf
 function run(saved=new Map()){
  const nodes=new Map(),events={};
  function node(sel){if(!nodes.has(sel))nodes.set(sel,{innerHTML:'',textContent:'',value:'',classList:{toggle(){}},insertAdjacentHTML(){},querySelector:node});return nodes.get(sel);}
- const root={querySelector:node,contains:()=>true,addEventListener:(name,fn)=>events[name]=fn};
+ const root={querySelector:node,querySelectorAll:()=>[],contains:()=>true,addEventListener:(name,fn)=>events[name]=fn};
  const sandbox={PurchaseModel:M,document:{getElementById:()=>root},localStorage:{getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)},navigator:{},location:{protocol:'http:'},confirm:()=>true,FormData:class{constructor(f){this.f=f;}get(k){return this.f.values[k]??null;}entries(){return Object.entries(this.f.values);}},console};
  vm.runInNewContext(code,sandbox);
- const click=(action,props={})=>events.click({target:{closest:()=>({dataset:{action,...props}})}});
+ const click=(action,props={})=>events.click({target:{closest:()=>({dataset:{action,...props},classList:{toggle(){}},setAttribute(){}})}});
  const submit=(type,values)=>{const f=node('[data-form="'+type+'"]');f.dataset={form:type};f.values=values;events.submit({target:f,preventDefault(){}});};
  return {click,submit,node,read:()=>JSON.parse(saved.get('purchase-tracker:v1')),saved};
 }
@@ -27,4 +27,19 @@ test('创建项目、录入、双视图、重新打开和调整计划',()=>{
  b.click('group',{aid:'3',day:'1'});assert.match(b.node('.sheet .main').innerHTML,/编辑|88VIP/);
  b.click('edit-record',{id:'1'});b.submit('record',{pid:'1',aid:'3',day:'1',source:'点淘',coupon:'2',cost:'0',qty:'1'});assert.equal(b.read().records[0].source,'点淘');
  b.click('accounts');b.click('edit-account:3');b.submit('account',{name:'3号',custom:'#FFAA00'});assert.equal(b.read().accounts[2].color,'#FFAA00');
+});
+test('彩色账号多选批量保存、常用金额自动填充、单条编辑不扩散',()=>{
+ const a=run();a.click('new-project');a.submit('project',{name:'测试',rule:'3',target:'10',days:'3',startDate:'2026-12-31',price:'3.02',sold:'10',platform:'闲鱼',feeRate:'0.6'});
+ a.click('new-record');assert.match(a.node('.sheet .main').innerHTML,/aria-pressed="true"/);
+ for(const aid of ['2','3','4'])a.click('choose-account',{aid});
+ a.submit('record',{pid:'1',day:'1',source:'淘特',coupon:'2',cost:'0.01',qty:'2'});
+ let state=a.read();assert.equal(state.records.length,8);assert.deepEqual([1,2,3,4].map(id=>state.records.filter(r=>r.aid===id).length),[2,2,2,2]);assert.equal(M.stats(state.projects[0],state.records).cost,8);
+ assert.equal(new Set(state.records.map(r=>r.id)).size,8);assert.equal(state.records.some(r=>'aids' in r),false);
+ const b=run(a.saved);b.click('open-project',{pid:'1'});b.click('new-record');assert.match(b.node('.sheet .main').innerHTML,/id="pp-cost"[^>]*value="0.01"/);
+ b.click('choose-account',{aid:'1'});assert.equal(b.node('#pp-record-save').disabled,true);
+ b.submit('record',{pid:'1',day:'1',source:'淘特',coupon:'2',cost:'0.01',qty:'1'});assert.equal(b.read().records.length,8);
+ b.click('back');b.click('group',{aid:'1',day:'1'});b.click('edit-record',{id:'1'});b.click('choose-account',{aid:'2'});
+ b.submit('record',{pid:'1',day:'1',source:'淘特',coupon:'2',cost:'0',qty:'1'});
+ state=b.read();assert.equal(state.records.length,8);assert.equal(state.records[0].aid,2);assert.equal(state.records[0].cost,0);
+ b.click('new-record');assert.match(b.node('.sheet .main').innerHTML,/id="pp-cost"[^>]*value="0.01"/);
 });

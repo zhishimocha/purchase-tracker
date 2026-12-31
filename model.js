@@ -52,6 +52,20 @@
     }
     return result.sort((a,b)=>a.day-b.day||a.id-b.id);
   }
+  // Prefer the most frequently saved amount for this project, then all history.
+  // Resolve ties using the latest recorded order; no history means no assumed cost.
+  function defaultCost(records, pid) {
+    const local=records.filter(r=>r.pid===pid);
+    const list=local.length?local:records;
+    const amounts=new Map();
+    for(const r of list){
+      if(!amount(r.cost))continue;
+      const key=cents(r.cost), item=amounts.get(key)||{n:0,last:0};
+      item.n++;item.last=Math.max(item.last,r.id||0);amounts.set(key,item);
+    }
+    const best=[...amounts].sort((a,b)=>b[1].n-a[1].n||b[1].last-a[1].last)[0];
+    return best? (best[0]/100).toFixed(2):'';
+  }
   function feeCents(p) {
     if (p.feeRate===null || p.feeRate==="" || p.feeRate===undefined) return null;
     return Math.round(cents(p.price)*p.sold*Number(p.feeRate)/100);
@@ -85,5 +99,5 @@
     result.view=raw.view==="account"?"account":"day";
     return result;
   }
-  return {version,palette,cents,money,today,dateFor,dayFor,initial,buildPlan,planned,redemptions,feeCents,stats,validate};
+  return {version,palette,cents,money,today,dateFor,dayFor,initial,buildPlan,planned,redemptions,defaultCost,feeCents,stats,validate};
 });
