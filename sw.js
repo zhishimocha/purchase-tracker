@@ -1,5 +1,5 @@
-const CACHE='purchase-tracker-v1.1.3';
-const ASSETS=['./','./index.html','./styles.css?v=1.1.3','./model.js?v=1.1.3','./app.js?v=1.1.3','./manifest.webmanifest','./icon.svg'];
+const CACHE='purchase-tracker-v1.1.4';
+const ASSETS=['./','./index.html','./styles.css?v=1.1.4','./model.js?v=1.1.4','./app.js?v=1.1.4','./manifest.webmanifest','./icon.svg'];
 const urls=ASSETS.map(path=>new URL(path,self.registration.scope).href);
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(urls.map(url=>new Request(url,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('purchase-tracker-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));

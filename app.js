@@ -7,8 +7,8 @@
     let state=M.initial(),storageError='',storageBlocked=false;
     try{const raw=localStorage.getItem(storageKey);if(raw)state=M.validate(JSON.parse(raw));}catch{storageError='无法读取本机数据，请先导入备份恢复。';storageBlocked=true;}
     let {accounts,projects,records,seq,view}=state;
-    let pid=projects[0]?.id||null,page='projects',modal=null,formData=null;
-    function snapshot(){return {schemaVersion:M.version,paletteVersion:M.paletteVersion,accounts,projects,records,seq,view};}
+    let pid=state.activeProjectId||projects[0]?.id||null,page=pid?'detail':'projects',modal=null,formData=null;
+    function snapshot(){return {schemaVersion:M.version,paletteVersion:M.paletteVersion,accounts,projects,records,seq,view,activeProjectId:pid};}
     function persist(){if(storageBlocked)return false;try{localStorage.setItem(storageKey,JSON.stringify(M.validate(snapshot())));storageError='';return true;}catch(e){storageError='保存失败，请导出备份后检查浏览器存储空间。';return false;}}
     function saveRender(){persist();render();}
     const paths={'chevron-left':'M15 18l-6-6 6-6','chevron-right':'M9 18l6-6-6-6','pencil':'M16 3l5 5L8 21H3v-5L16 3z M13 6l5 5','settings':'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M10 2h4l1 3 3 1 3 3-1 3 1 3-3 3-3 1-1 3h-4l-1-3-3-1-3-3 1-3-1-3 3-3 3-1z','x':'M6 6l12 12M18 6L6 18','plus':'M12 5v14M5 12h14','package':'M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4M12 11v10','layers':'M12 3L2 8l10 5 10-5z M2 12l10 5 10-5M2 16l10 5 10-5'};
@@ -37,7 +37,7 @@
       h+='<div class="legend account-view" style="grid-template-columns:repeat('+p.days+',minmax(0,1fr))">'+Array.from({length:p.days},(_,i)=>'<span>'+dayLabel(i+1)+'</span>').join('')+'</div>';
       accounts.forEach(a=>{h+='<div class="heat-row"><div class="heat-title"><b><i class="dot" style="background:'+a.color+';margin-right:6px"></i>'+escape(a.name)+'</b></div><div class="heat-grid account-view" style="grid-template-columns:repeat('+p.days+',minmax(0,1fr))">'+Array.from({length:p.days},(_,i)=>group(p,a,i+1)).join('')+'</div></div>'});
     }return '<div class="heat-scroll"><div class="heat-inner" style="--heat-min:'+ (cols>4?cols*78:0)+'px">'+h+'</div></div>';}
-    function detail(){const p=project(),f=finished(p),n=total(p),s=stats(p);title(p.name,actionIcon('projects','chevron-left','项目列表'),'<div class="toolbar">'+actionIcon('edit-project','pencil','编辑项目')+actionIcon('accounts','settings','设置')+'</div>');
+    function detail(){const p=project(),f=finished(p),n=total(p),s=stats(p);title(p.name,actionIcon('projects','layers','项目列表'),'<div class="toolbar">'+actionIcon('edit-project','pencil','编辑项目')+actionIcon('accounts','settings','设置')+'</div>');
       let bar='<span class="fill" style="width:'+Math.min(100,f/p.target*100)+'%"></span>';
       const profit=s.profit===null?'—':M.money(s.profit);
       $('.main').innerHTML='<section class="panel hero"><div class="summary"><div><div class="muted">攒单完成</div><div class="large">'+f+' <small>/ '+p.target+' 件</small></div></div><div class="right"><div class="muted">下单进度</div><strong>'+n+'/'+p.target*p.rule+'</strong></div></div><div class="progress" aria-label="商品完成进度">'+bar+'</div><div class="money"><div><div class="muted">累计成本</div><strong>'+M.money(s.cost)+'</strong></div><div><div class="muted">订单金额</div><strong>'+M.money(s.income)+'</strong></div><div><div class="muted">利润</div><strong class="accent">'+profit+'</strong></div></div></section><section class="panel"><div class="view-tools"><div class="switch"><button type="button" class="'+(view==='day'?'active':'')+'" data-action="view" data-view="day">按日期</button><button type="button" class="'+(view==='account'?'active':'')+'" data-action="view" data-view="account">按账号</button></div><button type="button" class="quick-add" data-action="new-record" aria-label="记一单">'+icon('plus')+'</button></div>'+heat(p)+'</section>';
@@ -76,7 +76,7 @@
     root.addEventListener('click',e=>{if(e.target===$('.overlay')){modal=modal==='account-form'?'accounts':null;render();return;}let b=e.target.closest('[data-action]');if(!b||!root.contains(b))return;let a=b.dataset.action;
       if(a==='projects'){page=a;modal=null;render();return;}if(a==='accounts'){modal='accounts';render();return;}
       if(a==='back'){modal=modal==='account-form'?'accounts':null;render();return;}
-      if(a==='open-project'){pid=+b.dataset.pid;page='detail';modal=null;render();return;}
+      if(a==='open-project'){const next=+b.dataset.pid;if(!projects.some(p=>p.id===next))return;pid=next;page='detail';modal=null;saveRender();return;}
       if(a==='view'){view=b.dataset.view;saveRender();return;}
       if(a==='group'){if(modal==='group')return;const aid=+b.dataset.aid,day=+b.dataset.day;if(!entries().some(r=>r.aid===aid&&r.day===day)){openRecord(aid,day);return;}modal='group';formData={aid,day};render();return;}
       if(a==='new-record'){openRecord();return;}
@@ -94,14 +94,14 @@
       if(a==='new-project'||a==='edit-project'){modal='project-form';formData=a==='edit-project'?{...project()}:{name:'',rule:3,target:1,days:3,startDate:M.today(),price:'',sold:'',platform:'闲鱼',feeRate:.6};render();return;}
       if(a==='new-account'||a.startsWith('edit-account:')){modal='account-form';formData=a==='new-account'?{name:'',color:M.nextColor(accounts)}:{...acc(+a.split(':')[1])};render();return;}
       if(a==='edit-plan'){modal='plan';render();return;}
-      if(a==='delete-project'){if(confirm('删除项目及其全部记录？此操作无法撤销。')){projects=projects.filter(p=>p.id!==pid);records=records.filter(r=>r.pid!==pid);pid=null;page='projects';modal=null;saveRender();}return;}
+      if(a==='delete-project'){if(confirm('删除项目及其全部记录？此操作无法撤销。')){projects=projects.filter(p=>p.id!==pid);records=records.filter(r=>r.pid!==pid);pid=projects[0]?.id||null;page=pid?'detail':'projects';modal=null;saveRender();}return;}
       if(a==='export'){const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot(),null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='采购备份-'+M.today()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return;}
       if(a==='import'){$('#backup-file').click();return;}
       if(a==='color'){formData.name=$('#pp-name').value;formData.color=b.dataset.color;render();}
     });
     function updateFeePreview(){const f=$('[data-form="project"]');if(!f)return;const v=new FormData(f),fee=feeAmount({price:+v.get('price')||0,sold:+v.get('sold')||0,feeRate:v.get('feeRate')});$('#pp-fee-output').textContent=fee===null?'—':money(fee);}
     root.addEventListener('input',e=>{if(modal==='project-form'&&['price','sold','feeRate'].includes(e.target.name))updateFeePreview();else if(modal==='record-form'&&e.target.name==='qty'){formData.qty=Number(e.target.value);syncRecordSave();}else if(modal==='record-form'&&e.target.name==='cost'){formData.costTouched=true;}});
-    root.addEventListener('change',async e=>{if(e.target.id==='backup-file'){const f=e.target.files[0];if(!f)return;try{const data=M.validate(JSON.parse(await f.text()));if(confirm('导入备份将替换本机现有数据，继续？')){localStorage.setItem(storageKey,JSON.stringify(data));({accounts,projects,records,seq,view}=data);storageBlocked=false;storageError='';pid=null;page='projects';modal=null;render();}}catch(err){alert('导入失败：'+err.message);}return;}if(modal==='project-form'&&e.target.name==='platform'){const rate=$('#pp-feeRate');rate.value=e.target.value.trim()==='闲鱼'?'0.6':'';updateFeePreview();}else if(modal==='record-form'&&e.target.name==='pid'){readRecordForm();formData.day=1;if(!formData.id&&!formData.costTouched)formData.cost=M.defaultCost(records,formData.pid);render();}else if(modal==='account-form'&&e.target.name==='custom'){formData.name=$('#pp-name').value;formData.color=e.target.value;render();}});
+    root.addEventListener('change',async e=>{if(e.target.id==='backup-file'){const f=e.target.files[0];if(!f)return;try{const data=M.validate(JSON.parse(await f.text()));if(confirm('导入备份将替换本机现有数据，继续？')){localStorage.setItem(storageKey,JSON.stringify(data));({accounts,projects,records,seq,view}=data);storageBlocked=false;storageError='';pid=data.activeProjectId||projects[0]?.id||null;page=pid?'detail':'projects';modal=null;render();}}catch(err){alert('导入失败：'+err.message);}return;}if(modal==='project-form'&&e.target.name==='platform'){const rate=$('#pp-feeRate');rate.value=e.target.value.trim()==='闲鱼'?'0.6':'';updateFeePreview();}else if(modal==='record-form'&&e.target.name==='pid'){readRecordForm();formData.day=1;if(!formData.id&&!formData.costTouched)formData.cost=M.defaultCost(records,formData.pid);render();}else if(modal==='account-form'&&e.target.name==='custom'){formData.name=$('#pp-name').value;formData.color=e.target.value;render();}});
     root.addEventListener('submit',e=>{const f=e.target;if(!f.dataset.form)return;e.preventDefault();let d=new FormData(f);if(storageBlocked){f.querySelector('.error').textContent='请先导入有效备份恢复本机数据';return;}
       if(f.dataset.form==='record'){
         readRecordForm();

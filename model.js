@@ -28,7 +28,7 @@
     return Math.floor((new Date(date+"T00:00:00Z")-new Date(start+"T00:00:00Z"))/86400000)+1;
   }
   function initial() {
-    return {schemaVersion:version,paletteVersion,accounts:defaultColors.map((color,i)=>({id:i+1,name:(i+1)+"号",color})),projects:[],records:[],seq:1,view:"day"};
+    return {schemaVersion:version,paletteVersion,accounts:defaultColors.map((color,i)=>({id:i+1,name:(i+1)+"号",color})),projects:[],records:[],seq:1,view:"day",activeProjectId:null};
   }
   function buildPlan(p, accounts) {
     const plan = {};
@@ -101,6 +101,7 @@
     const result=JSON.parse(JSON.stringify(raw));
     result.seq=Math.max(1,Number.isSafeInteger(raw.seq)?raw.seq:1,...raw.records.map(r=>r.id+1));
     result.view=raw.view==="account"?"account":"day";
+    result.activeProjectId=pIds.has(raw.activeProjectId)?raw.activeProjectId:null;
     // Migrate only legacy colors that exactly match the original default for that account.
     // Do not change any user-assigned custom color or record.
     if(raw.paletteVersion!==paletteVersion){

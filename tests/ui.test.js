@@ -43,3 +43,17 @@ test('彩色账号多选批量保存、常用金额自动填充、单条编辑�
  state=b.read();assert.equal(state.records.length,8);assert.equal(state.records[0].aid,2);assert.equal(state.records[0].cost,0);
  b.click('new-record');assert.match(b.node('.sheet .main').innerHTML,/id="pp-cost"[^>]*value="0.01"/);
 });
+test('首页自动打开唯一或最后使用的项目，项目列表仍能新增与切换',()=>{
+ const a=run();assert.match(a.node('.base .main').innerHTML,/新建项目/);
+ const data={rule:'3',target:'10',days:'3',startDate:'2026-12-31',price:'3.02',sold:'10',platform:'闲鱼',feeRate:'0.6'};
+ a.click('new-project');a.submit('project',{...data,name:'第一项目'});
+ let b=run(a.saved);assert.match(b.node('.base .top').innerHTML,/第一项目/);assert.match(b.node('.base .main').innerHTML,/下单进度/);
+ b.click('projects');assert.match(b.node('.base .main').innerHTML,/第一项目/);
+ b.click('new-project');b.submit('project',{...data,name:'第二项目'});
+ assert.equal(b.read().activeProjectId,2);
+ let c=run(a.saved);assert.match(c.node('.base .top').innerHTML,/第二项目/);
+ c.click('projects');c.click('open-project',{pid:'1'});assert.equal(c.read().activeProjectId,1);
+ let d=run(a.saved);assert.match(d.node('.base .top').innerHTML,/第一项目/);
+ d.click('delete-project');assert.match(d.node('.base .top').innerHTML,/第二项目/);
+ d.click('delete-project');assert.match(d.node('.base .main').innerHTML,/新建项目/);
+});
