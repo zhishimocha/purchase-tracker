@@ -8,7 +8,7 @@ function run(saved=new Map()){
  const nodes=new Map(),events={};
  function node(sel){if(!nodes.has(sel))nodes.set(sel,{innerHTML:'',textContent:'',value:'',classList:{toggle(){}},insertAdjacentHTML(){},querySelector:node});return nodes.get(sel);}
  const root={querySelector:node,querySelectorAll:()=>[],contains:()=>true,addEventListener:(name,fn)=>events[name]=fn};
- const sandbox={PurchaseModel:M,document:{getElementById:()=>root},localStorage:{getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)},navigator:{},location:{protocol:'http:'},confirm:()=>true,FormData:class{constructor(f){this.f=f;}get(k){return this.f.values[k]??null;}entries(){return Object.entries(this.f.values);}},console};
+ const sandbox={PurchaseModel:M,document:{getElementById:()=>root},localStorage:{getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)},navigator:{},location:{protocol:'http:'},confirm:()=>true,FormData:class{constructor(f){this.f=f;}get(k){return this.f.values?.[k]??null;}entries(){return Object.entries(this.f.values||{});}},console};
  vm.runInNewContext(code,sandbox);
  const click=(action,props={})=>events.click({target:{closest:()=>({dataset:{action,...props},classList:{toggle(){}},setAttribute(){}})}});
  const submit=(type,values)=>{const f=node('[data-form="'+type+'"]');f.dataset={form:type};f.values=values;events.submit({target:f,preventDefault(){}});};
@@ -73,4 +73,25 @@ test('实际与计划预览独立显示：实际灰块、预览浅色，真实�
  const b=run(a.saved);assert.doesNotMatch(b.node('.base .main').innerHTML,/class="tile plan/);
  b.click('projects');b.click('new-project');b.submit('project',{name:'自用',rule:'3',target:'5',days:'3',startDate:'2026-12-31',price:'',platform:'闲鱼',feeRate:'0.6'});
  state=b.read();assert.equal(state.projects[1].sold,0);assert.equal(M.stats(state.projects[1],state.records).profit,null);
+});
+
+test('渠道多选与账号多选独立相乘，按渠道调整金额不影响历史',()=>{
+ const a=run();a.click('new-project');a.submit('project',{name:'批量渠道',rule:'3',target:'10',days:'3',startDate:'2026-12-31',price:'3.02',platform:'闲鱼',feeRate:'0.6'});
+ a.click('new-record');for(const aid of ['2','3','4'])a.click('choose-account',{aid});
+ a.click('choose-channel',{source:'淘特'});a.click('choose-channel',{source:'点淘'});
+ assert.equal(a.node('#pp-record-save').textContent,'保存 · 12单');
+ a.click('separate-amounts');
+ a.submit('record',{pid:'1',day:'1',coupon:'2',cost:'0.01',qty:'1','override-cost-1':'0.03','override-coupon-1':'1.5'});
+ let state=a.read();assert.equal(state.records.length,12);
+ assert.equal(M.stats(state.projects[0],state.records).cost,20);
+ assert.equal(state.records.filter(r=>r.source==='淘特'&&r.cost===0.03&&r.coupon===1.5).length,4);
+ assert.equal(new Set(state.records.map(r=>r.id)).size,12);
+ assert.equal(M.stats(state.projects[0],state.records).finished,4);
+ const b=run(a.saved);b.click('new-record');b.click('more-channels');b.click('channel-manage');
+ const form=b.node('[data-form="record"]');form.values={pid:'1',day:'1',coupon:'2',cost:'0.01',qty:'1','admin-source':'88VIP','admin-name':'签到'};
+ b.click('channel-add');state=b.read();assert.ok(state.channels.includes('签到'));assert.equal(state.records.length,12);
+ form.values={pid:'1',day:'1',coupon:'2',cost:'0.01',qty:'1','admin-source':'签到','admin-name':'每日签到'};
+ b.click('channel-rename');assert.ok(b.read().channels.includes('每日签到'));
+ form.values={pid:'1',day:'1',coupon:'2',cost:'0.01',qty:'1','admin-source':'淘特','admin-name':''};
+ b.click('channel-remove');assert.ok(!b.read().channels.includes('淘特'));assert.equal(b.read().records.filter(r=>r.source==='淘特').length,4);
 });

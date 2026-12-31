@@ -27,6 +27,13 @@
   function dayFor(start, date=today()) {
     return Math.floor((new Date(date+"T00:00:00Z")-new Date(start+"T00:00:00Z"))/86400000)+1;
   }
+  const starterChannels = ["88VIP","淘特","点淘"];
+  function channelList(records, configured) {
+    const list = configured ?? [...new Set([...starterChannels,...records.map(r=>r.source)])];
+    const counts = new Map();
+    for(const r of records) counts.set(r.source,(counts.get(r.source)||0)+1);
+    return [...list].sort((a,b)=>(counts.get(b)||0)-(counts.get(a)||0));
+  }
   function initial() {
     return {schemaVersion:version,paletteVersion,accounts:defaultColors.map((color,i)=>({id:i+1,name:(i+1)+"号",color})),projects:[],records:[],seq:1,view:"day",activeProjectId:null};
   }
@@ -110,8 +117,11 @@
         if(index>=0&&index<oldDefaultColors.length&&a.color.toUpperCase()===oldDefaultColors[index])a.color=defaultColors[index];
       }
     }
+    if(raw.channels!==undefined){
+      if(!Array.isArray(raw.channels)||!raw.channels.length||new Set(raw.channels).size!==raw.channels.length||raw.channels.some(x=>typeof x!=="string"||!x.trim()||x.length>24))throw new Error("红包渠道无效");
+    }
     result.paletteVersion=paletteVersion;
     return result;
   }
-  return {version,palette,paletteVersion,nextColor,cents,money,today,dateFor,dayFor,initial,buildPlan,planned,redemptions,defaultCost,feeCents,stats,validate};
+  return {version,channelList,palette,paletteVersion,nextColor,cents,money,today,dateFor,dayFor,initial,buildPlan,planned,redemptions,defaultCost,feeCents,stats,validate};
 });
