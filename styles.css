@@ -173,3 +173,6 @@ html,body{margin:0;height:100%;background:#f7f8f7}body{overscroll-behavior:none}
 #purchase-app .record-switches .switch{gap:6px;min-width:0}
 #purchase-app .record-switches .switch button{white-space:nowrap;font-size:14px}
 #purchase-app .heat-group .tile.direct{flex:0 0 100%;max-width:93px;aspect-ratio:3.2/1}
+
+#purchase-app .direct-totals{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#purchase-app .direct-totals .batch-total{gap:4px;flex-wrap:wrap}

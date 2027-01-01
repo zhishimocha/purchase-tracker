@@ -115,3 +115,26 @@ test('直购一单一件，独立默认支付、实际记录与计划长条同�
  s=b.read();assert.equal(s.records.length,3);assert.equal(s.records[2].mode,undefined);assert.equal(M.stats(s.projects[0],s.records).finished,1);
  assert.doesNotMatch(b.node('.base .main').innerHTML,/tile done direct/);
 });
+test('直购按原价和实付计算差额，批量分渠道和旧账编辑均精确到分',()=>{
+ const a=run();a.click('new-project');a.submit('project',{name:'原价测试',rule:'3',target:'4',days:'3',startDate:'2026-12-31',price:'3.02',platform:'闲鱼',feeRate:'0.6'});
+ a.click('new-record');a.click('purchase-mode',{mode:'direct'});
+ assert.match(a.node('.sheet .main').innerHTML,/原价 \/ 单/);
+ assert.doesNotMatch(a.node('.sheet .main').innerHTML,/红包金额 \/ 单/);
+ a.click('choose-channel',{source:'淘特'});a.click('choose-account',{aid:'2'});
+ a.click('separate-amounts');
+ const f=a.node('[data-form="record"]');
+ f.values={pid:'1',day:'1',coupon:'6.35',cost:'1.05',qty:'1','override-coupon-1':'7.18','override-cost-1':'2.01'};
+ a.click('more-channels');
+ assert.equal(a.node('#pp-discount-total').textContent,'¥20.94');
+ assert.equal(a.node('#pp-batch-total').textContent,'¥6.12');
+ a.submit('record',f.values);
+ let s=a.read();assert.equal(s.records.length,4);assert.deepEqual(s.records.map(r=>r.coupon),[5.3,5.17,5.3,5.17]);assert.equal(M.stats(s.projects[0],s.records).cost,612);
+ a.click('group',{aid:'1',day:'1'});a.click('edit-record',{id:'1'});
+ assert.match(a.node('.sheet .main').innerHTML,/id="pp-coupon"[^>]*value="6.35"/);
+ a.submit('record',{pid:'1',day:'1',coupon:'6.35',cost:'1.05'});
+ assert.deepEqual(a.read().records,s.records);
+ a.click('new-record');a.click('purchase-mode',{mode:'direct'});
+ a.submit('record',{pid:'1',day:'1',coupon:'1',cost:'2',qty:'1'});
+ assert.equal(a.read().records.length,4);
+ a.click('back');a.click('new-record');assert.match(a.node('.sheet .main').innerHTML,/红包金额 \/ 单/);
+});
