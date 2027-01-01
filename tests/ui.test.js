@@ -157,3 +157,13 @@ test('归档后从进行中移除、复盘按完成月份、恢复和新批次�
  a.click('settings');a.click('archives');a.click('open-archive',{pid:'1'});a.click('project-menu');a.click('restore-project');
  assert.equal(a.read().projects[0].archivedAt,undefined);assert.deepEqual(a.read().records,before);
 });
+test('紧凑账号样式只在账号视图生效，切换保留原记录与日期视图',()=>{
+ const a=run();a.click('new-project');a.submit('project',{name:'紧凑测试',rule:'3',target:'10',days:'3',startDate:'2026-12-31',price:'3.02',platform:'闲鱼',feeRate:'0.6'});
+ const html=()=>a.node('.base .main').innerHTML;
+ assert.doesNotMatch(html(),/heat-inner account-mode/);
+ a.click('new-record');a.submit('record',{pid:'1',day:'1',source:'88VIP',coupon:'2',cost:'0.01',qty:'3'});
+ a.click('new-record');a.click('purchase-mode',{mode:'direct'});a.submit('record',{pid:'1',day:'1',source:'88VIP',coupon:'6.35',cost:'1.05',qty:'1'});
+ const before=a.read().records;
+ a.click('view',{view:'account'});assert.match(html(),/heat-inner account-mode/);assert.match(html(),/tile done direct/);
+ a.click('view',{view:'day'});assert.doesNotMatch(html(),/heat-inner account-mode/);assert.deepEqual(a.read().records,before);
+});

@@ -224,3 +224,12 @@ html,body{margin:0;height:100%;background:#f7f8f7}body{overscroll-behavior:none}
 #purchase-app .report-product-row:last-child{border:0}
 #purchase-app .report-product-row span{flex:1;min-width:0;overflow-wrap:anywhere}
 #purchase-app .report-product-row svg{width:16px;height:16px;color:#88938b}
+
+/* Account view: keep the date columns centered, but cap the tiles and compact only these rows.
+   The full-width account/day button retains a 44px touch target even for one line of tiles. */
+#purchase-app .heat-inner.account-mode .heat-row{padding:6px 0 5px}
+#purchase-app .heat-inner.account-mode .heat-row:last-child{padding-bottom:0}
+#purchase-app .heat-inner.account-mode .heat-title{margin-bottom:4px}
+#purchase-app .heat-inner.account-mode .legend.account-view{margin:8px 0 4px}
+#purchase-app .heat-inner.account-mode .heat-group{grid-template-columns:repeat(var(--rule,3),minmax(0,20px));justify-content:center;align-content:start;min-height:44px;padding:0;gap:3px}
+#purchase-app .heat-inner.account-mode .heat-group .tile{border-radius:4px}

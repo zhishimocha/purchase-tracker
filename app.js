@@ -44,7 +44,7 @@
     }else{
       h+='<div class="legend account-view" style="grid-template-columns:repeat('+p.days+',minmax(0,1fr))">'+Array.from({length:p.days},(_,i)=>'<span>'+dayLabel(i+1)+'</span>').join('')+'</div>';
       accounts.forEach(a=>{h+='<div class="heat-row"><div class="heat-title"><b>'+escape(a.name)+'</b></div><div class="heat-grid account-view" style="grid-template-columns:repeat('+p.days+',minmax(0,1fr))">'+Array.from({length:p.days},(_,i)=>group(p,a,i+1)).join('')+'</div></div>'});
-    }return '<div class="heat-scroll"><div class="heat-inner" style="--heat-min:'+ (cols>4?cols*78:0)+'px">'+h+'</div></div>';}
+    }return '<div class="heat-scroll"><div class="heat-inner'+(view==='account'?' account-mode':'')+'" style="--heat-min:'+ (cols>4?cols*78:0)+'px">'+h+'</div></div>';}
     function detail(){const p=project(),f=finished(p),n=total(p),s=stats(p),hasDirect=entries(p.id).some(r=>r.mode==='direct');title(p.name,(p.archivedAt?actionIcon('archive-back','chevron-left','返回历史档案'):actionIcon('projects','layers','项目列表')),'<div class="toolbar">'+actionIcon('project-menu','ellipsis','更多操作')+actionIcon('settings','settings','设置')+'</div>');
       let bar='<span class="fill" style="width:'+Math.min(100,f/p.target*100)+'%"></span>';
       const profit=s.profit===null?'—':M.money(s.profit);
