@@ -167,3 +167,9 @@ html,body{margin:0;height:100%;background:#f7f8f7}body{overscroll-behavior:none}
 #purchase-app .channel-amount-row .field label{font-size:12px}
 #purchase-app .batch-total{display:flex;justify-content:space-between;align-items:center;color:#68736c;font-size:13px;padding:4px 0 8px}
 #purchase-app .batch-total strong{font-size:16px;color:#315e50}
+
+/* Independent purpose / purchasing-method switches, no new vertical row. */
+#purchase-app .record-switches{display:grid;grid-template-columns:1fr 1fr;gap:16px;min-width:0}
+#purchase-app .record-switches .switch{gap:6px;min-width:0}
+#purchase-app .record-switches .switch button{white-space:nowrap;font-size:14px}
+#purchase-app .heat-group .tile.direct{flex:0 0 100%;max-width:93px;aspect-ratio:3.2/1}

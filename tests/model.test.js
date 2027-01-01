@@ -28,3 +28,18 @@ test('新版清透色卡颜色唯一，黄色与青色在前、紫色在末；�
  migrated.accounts[0].color='#F28F93';assert.equal(M.validate(migrated).accounts[0].color,'#F28F93');
  assert.ok(!migrated.accounts.some(a=>a.color===M.nextColor(migrated.accounts)));
 });
+test('直购独立成件，不占用攒单桶，成本利润正确且旧备份兼容',()=>{
+ const {state,p}=fixture();p.sold=2;p.target=2;
+ add(state,p,1,1,2,'采购',.01);
+ add(state,p,1,2,1,'采购',1.05);state.records.at(-1).mode='direct';
+ assert.equal(M.stats(p,state.records).finished,1);
+ assert.equal(M.stats(p,state.records).ordered,3);
+ assert.equal(M.stats(p,state.records).profit,null);
+ add(state,p,1,3,1,'采购',.01);
+ assert.deepEqual(M.stats(p,state.records),{cost:108,income:604,fee:4,finished:2,ordered:4,profit:492});
+ assert.deepEqual(M.redemptions(p,state.records).map(x=>x.recordIds),[[3],[1,2,4]]);
+ assert.equal(M.defaultCost(state.records,p.id),'0.01');
+ assert.equal(M.defaultCost(state.records,p.id,'direct'),'1.05');
+ assert.deepEqual(M.validate(state),state);
+ state.records.at(-1).mode='invalid';assert.throws(()=>M.validate(state));
+});

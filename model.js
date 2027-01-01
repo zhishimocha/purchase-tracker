@@ -53,6 +53,11 @@
     const groups = new Map();
     const result = [];
     for (const r of records.filter(r=>r.pid===p.id).sort((a,b)=>a.day-b.day||a.id-b.id)) {
+      // Direct purchases deliver one whole item without consuming a savings-order slot.
+      if(r.mode==="direct"){
+        result.push({aid:r.aid,day:r.day,id:r.id,use:r.use,cost:cents(r.cost),recordIds:[r.id]});
+        continue;
+      }
       if (!groups.has(r.aid)) groups.set(r.aid,[]);
       const bucket=groups.get(r.aid);
       bucket.push(r);
@@ -65,9 +70,10 @@
   }
   // Prefer the most frequently saved amount for this project, then all history.
   // Resolve ties using the latest recorded order; no history means no assumed cost.
-  function defaultCost(records, pid) {
-    const local=records.filter(r=>r.pid===pid);
-    const list=local.length?local:records;
+  function defaultCost(records, pid, mode="accumulate") {
+    const matching=records.filter(r=>(r.mode||"accumulate")===mode);
+    const local=matching.filter(r=>r.pid===pid);
+    const list=local.length?local:matching;
     const amounts=new Map();
     for(const r of list){
       if(!amount(r.cost))continue;
@@ -103,7 +109,7 @@
     }
     for(const r of raw.records){
       const p=raw.projects.find(p=>p.id===r.pid);
-      if(!integer(r.id,1,Number.MAX_SAFE_INTEGER)||!p||!pIds.has(r.pid)||!aIds.has(r.aid)||!integer(r.day,1,p.days)||!validDate(r.date)||r.date!==dateFor(p.startDate,r.day)||!["采购","自用"].includes(r.use)||typeof r.source!=="string"||!r.source.trim()||r.source.length>24||!amount(r.cost)||!amount(r.coupon))throw new Error("采购记录无效");
+      if(!integer(r.id,1,Number.MAX_SAFE_INTEGER)||!p||!pIds.has(r.pid)||!aIds.has(r.aid)||!integer(r.day,1,p.days)||!validDate(r.date)||r.date!==dateFor(p.startDate,r.day)||!["采购","自用"].includes(r.use)||typeof r.source!=="string"||!r.source.trim()||r.source.length>24||!amount(r.cost)||!amount(r.coupon)||(r.mode!==undefined&&!["accumulate","direct"].includes(r.mode)))throw new Error("采购记录无效");
     }
     const result=JSON.parse(JSON.stringify(raw));
     result.seq=Math.max(1,Number.isSafeInteger(raw.seq)?raw.seq:1,...raw.records.map(r=>r.id+1));

@@ -95,3 +95,23 @@ test('渠道多选与账号多选独立相乘，按渠道调整金额不影响�
  form.values={pid:'1',day:'1',coupon:'2',cost:'0.01',qty:'1','admin-source':'淘特','admin-name':''};
  b.click('channel-remove');assert.ok(!b.read().channels.includes('淘特'));assert.equal(b.read().records.filter(r=>r.source==='淘特').length,4);
 });
+test('直购一单一件，独立默认支付、实际记录与计划长条同步，编辑可改回攒单',()=>{
+ const a=run();a.click('new-project');a.submit('project',{name:'直购测试',rule:'3',target:'2',days:'3',startDate:'2026-12-31',price:'3.02',platform:'闲鱼',feeRate:'0.6'});
+ a.click('new-record');a.submit('record',{pid:'1',day:'1',source:'88VIP',coupon:'2',cost:'0.01',qty:'2'});
+ a.click('new-record');a.click('purchase-mode',{mode:'direct'});
+ assert.match(a.node('.sheet .main').innerHTML,/购买件数/);
+ assert.equal(a.node('#pp-record-save').textContent,'保存 · 1件');
+ a.submit('record',{pid:'1',day:'1',source:'88VIP',coupon:'5',cost:'1.05',qty:'1'});
+ let s=a.read();assert.equal(s.records.length,3);assert.equal(s.records[2].mode,'direct');
+ assert.equal(M.stats(s.projects[0],s.records).finished,1);
+ assert.match(a.node('.base .main').innerHTML,/实际下单<\/div><strong>3 单/);
+ assert.match(a.node('.base .main').innerHTML,/tile done direct/);
+ a.click('plan-view');assert.match(a.node('.base .main').innerHTML,/tile done direct/);
+ const b=run(a.saved);b.click('new-record');assert.match(b.node('.sheet .main').innerHTML,/id="pp-cost"[^>]*value="0.01"/);
+ b.click('purchase-mode',{mode:'direct'});assert.match(b.node('.sheet .main').innerHTML,/id="pp-cost"[^>]*value="1.05"/);
+ b.click('back');b.click('group',{aid:'1',day:'1'});assert.match(b.node('.sheet .main').innerHTML,/直购/);
+ b.click('edit-record',{id:'3'});assert.match(b.node('.sheet .main').innerHTML,/data-mode="direct" aria-pressed="true"/);
+ b.click('purchase-mode',{mode:'accumulate'});b.submit('record',{pid:'1',day:'1',source:'88VIP',coupon:'2',cost:'0.01'});
+ s=b.read();assert.equal(s.records.length,3);assert.equal(s.records[2].mode,undefined);assert.equal(M.stats(s.projects[0],s.records).finished,1);
+ assert.doesNotMatch(b.node('.base .main').innerHTML,/tile done direct/);
+});
