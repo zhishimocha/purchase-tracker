@@ -222,6 +222,20 @@
       if(f.dataset.form==='account'){const a={...formData,name:d.get('name').trim(),color:d.get('custom')};if(!a.name){f.querySelector('.error').textContent='请输入账号名称';return;}if(accounts.some(x=>x.id!==a.id&&x.name===a.name)){f.querySelector('.error').textContent='账号名称已存在';return;}if(a.id){accounts=accounts.map(x=>x.id===a.id?a:x);}else{a.id=Math.max(...accounts.map(x=>x.id),0)+1;accounts.push(a);}modal='accounts';saveRender();}
       if(f.dataset.form==='plan'){const p=project(),next={};for(const [k,v] of d.entries())next[k]=+v;p.plan=next;showPlan=true;modal=null;saveRender();}
     });
+    // Android installed apps and browser controls can expose a smaller visual viewport
+    // than 100dvh. Reserve the navigation row inside the actual visible height.
+    if(typeof window!=='undefined' && root.style){
+      const fitViewport=()=>{
+        const candidates=[window.innerHeight,document.documentElement?.clientHeight,window.visualViewport?.height].filter(n=>Number.isFinite(n)&&n>0);
+        if(candidates.length)root.style.setProperty('--app-viewport-height',Math.floor(Math.min(...candidates))+'px');
+      };
+      fitViewport();
+      window.addEventListener('resize',fitViewport);
+      window.addEventListener('orientationchange',fitViewport);
+      window.addEventListener('pageshow',fitViewport);
+      window.visualViewport?.addEventListener('resize',fitViewport);
+      window.visualViewport?.addEventListener('scroll',fitViewport);
+    }
     render();
     if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
   })();

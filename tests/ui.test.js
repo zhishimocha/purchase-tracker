@@ -4,15 +4,17 @@ const vm=require('node:vm');
 const fs=require('node:fs');
 const M=require('../model');
 const code=fs.readFileSync(require('node:path').join(__dirname,'../app.js'),'utf-8');
-function run(saved=new Map()){
+function run(saved=new Map(),viewport=null){
  const nodes=new Map(),events={};
  function node(sel){if(!nodes.has(sel))nodes.set(sel,{innerHTML:'',textContent:'',value:'',classList:{toggle(){}},insertAdjacentHTML(){},querySelector:node});return nodes.get(sel);}
- const root={querySelector:node,querySelectorAll:()=>[],contains:()=>true,addEventListener:(name,fn)=>events[name]=fn};
+ const cssVars={},viewportEvents={};
+ const root={style:{setProperty:(k,v)=>cssVars[k]=v},querySelector:node,querySelectorAll:()=>[],contains:()=>true,addEventListener:(name,fn)=>events[name]=fn};
  const sandbox={PurchaseModel:M,document:{getElementById:()=>root},localStorage:{getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)},navigator:{},location:{protocol:'http:'},confirm:()=>true,FormData:class{constructor(f){this.f=f;}get(k){return this.f.values?.[k]??null;}entries(){return Object.entries(this.f.values||{});}},console};
+ if(viewport){sandbox.window={innerHeight:viewport.inner,addEventListener:(name,fn)=>viewportEvents[name]=fn,visualViewport:{height:viewport.visual,addEventListener:(name,fn)=>viewportEvents['visual-'+name]=fn}};sandbox.document.documentElement={clientHeight:viewport.layout};}
  vm.runInNewContext(code,sandbox);
  const click=(action,props={})=>events.click({target:{closest:()=>({dataset:{action,...props},classList:{toggle(){}},setAttribute(){}})}});
  const submit=(type,values)=>{const f=node('[data-form="'+type+'"]');f.dataset={form:type};f.values=values;events.submit({target:f,preventDefault(){}});};
- return {click,submit,node,read:()=>JSON.parse(saved.get('purchase-tracker:v1')),saved};
+ return {click,submit,node,cssVars,viewportEvents,sandbox,read:()=>JSON.parse(saved.get('purchase-tracker:v1')),saved};
 }
 test('创建项目、录入、双视图、重新打开和调整计划',()=>{
  const a=run();assert.match(a.node('.base .main').innerHTML,/新建项目/);a.click('new-project');
@@ -172,4 +174,14 @@ test('复盘净利率在净利润左边、销售和自用展示保持独立',()=
  assert.ok(html.indexOf('净利率')>=0&&html.indexOf('净利率')<html.indexOf('净利润'));
  assert.doesNotMatch(html,/累计优惠/);a.click('report-use',{use:'self'});
  html=a.node('.base .main').innerHTML;assert.match(html,/累计优惠/);assert.doesNotMatch(html,/净利率|净利润/);
+});
+
+test('Android 视觉视口比布局视口小时，导航采用真实可见高度并随视口更新',()=>{
+ const a=run(new Map(),{inner:800,layout:800,visual:740});
+ assert.equal(a.cssVars['--app-viewport-height'],'740px');
+ assert.match(a.node('.bottom-nav').innerHTML,/复盘/);
+ a.click('nav-report');assert.match(a.node('.base .main').innerHTML,/净利润/);
+ a.sandbox.window.visualViewport.height=680;a.viewportEvents['visual-resize']();
+ assert.equal(a.cssVars['--app-viewport-height'],'680px');
+ assert.match(a.node('.bottom-nav').innerHTML,/复盘/);
 });

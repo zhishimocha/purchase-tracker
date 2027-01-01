@@ -254,3 +254,11 @@ html,body{overflow:hidden;overscroll-behavior:none}
 @media(max-width:360px){
   #purchase-app .base .main.report-page>.panel{padding-inline:12px}
 }
+
+/* Reserve a dedicated navigation row within the actual visual viewport.
+   A tall layout viewport must not cut off the two navigation buttons on Android. */
+#purchase-app{height:100vh;height:100svh;height:var(--app-viewport-height,100svh);max-height:100%}
+#purchase-app .shell{height:100%;max-height:100%;min-height:0}
+#purchase-app .base{height:100%;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+#purchase-app .base>.main{min-height:0;max-height:100%}
+#purchase-app .base>.bottom-nav{grid-row:3;position:relative;z-index:2;min-height:60px;box-sizing:border-box;align-self:end;padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))}
