@@ -167,3 +167,9 @@ test('紧凑账号样式只在账号视图生效，切换保留原记录与日�
  a.click('view',{view:'account'});assert.match(html(),/heat-inner account-mode/);assert.match(html(),/tile done direct/);
  a.click('view',{view:'day'});assert.doesNotMatch(html(),/heat-inner account-mode/);assert.deepEqual(a.read().records,before);
 });
+test('复盘净利率在净利润左边、销售和自用展示保持独立',()=>{
+ const a=run();a.click('nav-report');let html=a.node('.base .main').innerHTML;
+ assert.ok(html.indexOf('净利率')>=0&&html.indexOf('净利率')<html.indexOf('净利润'));
+ assert.doesNotMatch(html,/累计优惠/);a.click('report-use',{use:'self'});
+ html=a.node('.base .main').innerHTML;assert.match(html,/累计优惠/);assert.doesNotMatch(html,/净利率|净利润/);
+});

@@ -233,3 +233,24 @@ html,body{margin:0;height:100%;background:#f7f8f7}body{overscroll-behavior:none}
 #purchase-app .heat-inner.account-mode .legend.account-view{margin:8px 0 4px}
 #purchase-app .heat-inner.account-mode .heat-group{grid-template-columns:repeat(var(--rule,3),minmax(0,20px));justify-content:center;align-content:start;min-height:44px;padding:0;gap:3px}
 #purchase-app .heat-inner.account-mode .heat-group .tile{border-radius:4px}
+
+/* Keep the app inside the visible viewport; only real content overflow can scroll. */
+html,body{overflow:hidden;overscroll-behavior:none}
+#purchase-app .shell{height:100dvh;max-height:100dvh;overflow:hidden}
+#purchase-app .base .main{overscroll-behavior:none}
+#purchase-app .base .main.empty-page{overflow:hidden;touch-action:none}
+#purchase-app .base .main.report-page{display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;gap:8px}
+#purchase-app .base .main.report-page>.panel{flex:0 0 auto;margin:0;padding:12px 16px}
+#purchase-app .base .main.report-page>.report-controls{padding:0 16px}
+#purchase-app .report-page .report-period{padding:0}
+#purchase-app .report-page .report-hero .summary{align-items:center;margin-bottom:4px}
+#purchase-app .report-page .report-rate strong{font-size:22px}
+#purchase-app .report-page .report-hero .right .large{font-size:30px}
+#purchase-app .report-page .report-bar{margin:8px 0 10px}
+#purchase-app .report-page .report-extra{padding-top:8px;margin-top:8px}
+#purchase-app .report-page .report-expand{margin-top:2px;min-height:44px}
+#purchase-app .base .main.report-page>.report-list{flex:0 1 auto;min-height:44px;overflow-y:auto;overscroll-behavior:none;padding-block:4px}
+#purchase-app .report-page .report-product-row{padding:6px 0}
+@media(max-width:360px){
+  #purchase-app .base .main.report-page>.panel{padding-inline:12px}
+}
