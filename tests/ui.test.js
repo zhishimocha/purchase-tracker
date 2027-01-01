@@ -138,3 +138,22 @@ test('直购按原价和实付计算差额，批量分渠道和旧账编辑均�
  assert.equal(a.read().records.length,4);
  a.click('back');a.click('new-record');assert.match(a.node('.sheet .main').innerHTML,/红包金额 \/ 单/);
 });
+test('归档后从进行中移除、复盘按完成月份、恢复和新批次无损',()=>{
+ const a=run();a.click('new-project');a.submit('project',{name:'示例商品',rule:'3',target:'1',days:'3',startDate:'2026-12-31',price:'3.02',platform:'闲鱼',feeRate:'0.6'});
+ a.click('new-record');a.click('purchase-mode',{mode:'direct'});a.submit('record',{pid:'1',day:'1',source:'88VIP',coupon:'6.35',cost:'1.05',qty:'1'});
+ const before=a.read().records;
+ assert.doesNotMatch(a.node('.base .main').innerHTML,/class="legend"/);
+ a.click('project-menu');assert.match(a.node('.sheet .main').innerHTML,/归档项目/);
+ a.click('archive-project');a.submit('archive',{archivedAt:'2027-01-01'});
+ assert.equal(a.read().projects[0].archivedAt,'2027-01-01');assert.equal(a.read().activeProjectId,null);
+ assert.doesNotMatch(a.node('.base .main').innerHTML,/示例商品/);
+ a.click('nav-report');a.click('report-view',{view:'product'});assert.match(a.node('.base .main').innerHTML,/¥1.95/);
+ a.click('report-expand');assert.match(a.node('.base .main').innerHTML,/毛利率/);
+ a.click('settings');a.click('archives');assert.match(a.node('.sheet .main').innerHTML,/示例商品/);
+ a.click('open-archive',{pid:'1'});assert.doesNotMatch(a.node('.base .main').innerHTML,/data-action="new-record"/);
+ a.click('project-menu');a.click('clone-project');assert.match(a.node('.sheet .main').innerHTML,/value="示例商品"/);
+ a.submit('project',{name:'示例商品',rule:'3',target:'2',days:'3',startDate:'2027-01-01',price:'3.02',platform:'闲鱼',feeRate:'0.6'});
+ assert.equal(a.read().projects.length,2);assert.deepEqual(a.read().records,before);
+ a.click('settings');a.click('archives');a.click('open-archive',{pid:'1'});a.click('project-menu');a.click('restore-project');
+ assert.equal(a.read().projects[0].archivedAt,undefined);assert.deepEqual(a.read().records,before);
+});

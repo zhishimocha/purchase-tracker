@@ -43,3 +43,26 @@ test('直购独立成件，不占用攒单桶，成本利润正确且旧备份�
  assert.deepEqual(M.validate(state),state);
  state.records.at(-1).mode='invalid';assert.throws(()=>M.validate(state));
 });
+test('归档月份、同名多个批次、恢复和自用采购日期分别统计，历史不改写',()=>{
+ const {state,p}=fixture();p.sold=2;p.target=2;p.archivedAt='2027-01-02';
+ add(state,p,1,1,3,'采购',.01);
+ add(state,p,1,2,1,'采购',1.05);state.records.at(-1).mode='direct';
+ add(state,p,1,1,1,'自用',.05);state.records.at(-1).mode='direct';
+ const p2={...p,id:2,archivedAt:'2027-02-01'};state.projects.push(p2);
+ add(state,p2,2,1,2,'采购',.5);state.records.slice(-2).forEach(x=>x.mode='direct');
+ assert.equal(M.report(state.projects,state.records,{month:'2026-12'}).profit,0);
+ let r=M.report(state.projects,state.records,{month:'2027-01'});
+ assert.deepEqual([r.batches,r.income,r.cost,r.fee,r.gross,r.profit,r.units,r.orders],[1,604,108,4,496,492,2,4]);
+ assert.equal(M.report(state.projects,state.records,{product:p.name}).batches,2);
+ assert.equal(M.report(state.projects,state.records,{month:'2026-12',use:'self'}).cost,5);
+ assert.equal(M.report(state.projects,state.records,{month:'2026-12',use:'self'}).units,1);
+ const before=JSON.stringify(state.records);delete p.archivedAt;
+ assert.equal(M.report(state.projects,state.records,{month:'2027-01'}).profit,0);
+ assert.equal(JSON.stringify(state.records),before);
+ assert.deepEqual(M.validate(state).records,state.records);
+});
+test('同账号采购和自用不混合攒成一件',()=>{
+ const {state,p}=fixture();add(state,p,1,1,2,'采购');add(state,p,1,1,1,'自用');
+ assert.equal(M.stats(p,state.records).finished,0);add(state,p,1,2,1,'采购');
+ assert.equal(M.redemptions(p,state.records)[0].use,'采购');
+});

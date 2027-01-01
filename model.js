@@ -58,12 +58,13 @@
         result.push({aid:r.aid,day:r.day,id:r.id,use:r.use,cost:cents(r.cost),recordIds:[r.id]});
         continue;
       }
-      if (!groups.has(r.aid)) groups.set(r.aid,[]);
-      const bucket=groups.get(r.aid);
+      const key=r.aid+":"+r.use;
+      if (!groups.has(key)) groups.set(key,[]);
+      const bucket=groups.get(key);
       bucket.push(r);
       if(bucket.length===p.rule){
         result.push({aid:r.aid,day:r.day,id:r.id,use:r.use,cost:bucket.reduce((sum,x)=>sum+cents(x.cost),0),recordIds:bucket.map(x=>x.id)});
-        groups.set(r.aid,[]);
+        groups.set(key,[]);
       }
     }
     return result.sort((a,b)=>a.day-b.day||a.id-b.id);
@@ -94,6 +95,33 @@
     const soldCost=enough?procurement.slice(0,p.sold).reduce((sum,u)=>sum+u.cost,0):null;
     return {cost:list.reduce((sum,r)=>sum+cents(r.cost),0),income,fee,finished:units.length,ordered:list.length,profit:enough?income-soldCost-fee:null};
   }
+  // Sales are recognized once, on the manually confirmed completion/archival date.
+  // Self use is recognized by actual order date, including unfinished groups.
+  function report(projects,records,{month=null,product=null,use="sale"}={}) {
+    const result={income:0,cost:0,fee:0,gross:0,profit:0,discount:0,units:0,orders:0,batches:0,items:[]};
+    const items=new Map();
+    for(const p of projects){
+      if(product!==null && p.name!==product)continue;
+      const list=records.filter(r=>r.pid===p.id), units=redemptions(p,list);
+      let row;
+      if(use==="sale"){
+        const s=stats(p,list);
+        if(!p.archivedAt || (month && !p.archivedAt.startsWith(month)) || s.profit===null)continue;
+        const sold=units.filter(x=>x.use==="采购").slice(0,p.sold);
+        row={income:s.income,cost:s.income-s.fee-s.profit,fee:s.fee,gross:s.profit+s.fee,profit:s.profit,discount:0,units:p.sold,orders:sold.reduce((n,x)=>n+x.recordIds.length,0),batches:1};
+      }else{
+        const relevant=list.filter(r=>r.use==="自用"&&(!month||r.date.startsWith(month)));
+        if(!relevant.length)continue;
+        row={income:0,cost:relevant.reduce((n,r)=>n+cents(r.cost),0),fee:0,gross:0,profit:0,discount:relevant.reduce((n,r)=>n+cents(r.coupon),0),units:units.filter(x=>x.use==="自用"&&(!month||dateFor(p.startDate,x.day).startsWith(month))).length,orders:relevant.length,batches:1};
+      }
+      if(!items.has(p.name))items.set(p.name,{name:p.name,income:0,cost:0,fee:0,gross:0,profit:0,discount:0,units:0,orders:0,batches:0});
+      for(const k of Object.keys(row)){result[k]+=row[k];items.get(p.name)[k]+=row[k];}
+    }
+    result.items=[...items.values()];
+    result.grossRate=result.income?result.gross/result.income*100:null;
+    result.netRate=result.income?result.profit/result.income*100:null;
+    return result;
+  }
   function validate(raw) {
     if(!raw||raw.schemaVersion!==version||!Array.isArray(raw.accounts)||!raw.accounts.length||!Array.isArray(raw.projects)||!Array.isArray(raw.records))throw new Error("备份格式或版本不兼容");
     const ids = arr => new Set(arr.map(x=>x.id));
@@ -102,6 +130,7 @@
     for(const a of raw.accounts)if(!integer(a.id,1,Number.MAX_SAFE_INTEGER)||typeof a.name!=="string"||!a.name.trim()||a.name.length>12||typeof a.color!=="string"||!/^#[\da-f]{6}$/i.test(a.color))throw new Error("账号数据无效");
     for(const p of raw.projects){
       if(!integer(p.id,1,Number.MAX_SAFE_INTEGER)||typeof p.name!=="string"||!p.name.trim()||p.name.length>28||!integer(p.rule,1,30)||!integer(p.target,1,1000)||!integer(p.days,1,90)||!validDate(p.startDate)||!amount(p.price)||!integer(p.sold,0,100000)||!((p.feeRate===null)||(amount(p.feeRate)&&p.feeRate<=100))||typeof p.platform!=="string"||!p.platform.trim()||p.platform.length>24||!p.plan||typeof p.plan!=="object"||Array.isArray(p.plan))throw new Error("项目数据无效");
+      if(p.archivedAt!==undefined&&!validDate(p.archivedAt))throw new Error("归档日期无效");
       for(const [key,value] of Object.entries(p.plan)){
         const [d,a]=key.split(":").map(Number);
         if(key!==d+":"+a||!integer(d,1,p.days)||!aIds.has(a)||!integer(value,0,30000))throw new Error("采购计划无效");
@@ -114,7 +143,7 @@
     const result=JSON.parse(JSON.stringify(raw));
     result.seq=Math.max(1,Number.isSafeInteger(raw.seq)?raw.seq:1,...raw.records.map(r=>r.id+1));
     result.view=raw.view==="account"?"account":"day";
-    result.activeProjectId=pIds.has(raw.activeProjectId)?raw.activeProjectId:null;
+    result.activeProjectId=raw.projects.some(p=>p.id===raw.activeProjectId&&!p.archivedAt)?raw.activeProjectId:null;
     // Migrate only legacy colors that exactly match the original default for that account.
     // Do not change any user-assigned custom color or record.
     if(raw.paletteVersion!==paletteVersion){
@@ -129,5 +158,5 @@
     result.paletteVersion=paletteVersion;
     return result;
   }
-  return {version,channelList,palette,paletteVersion,nextColor,cents,money,today,dateFor,dayFor,initial,buildPlan,planned,redemptions,defaultCost,feeCents,stats,validate};
+  return {version,channelList,palette,paletteVersion,nextColor,cents,money,today,dateFor,dayFor,initial,buildPlan,planned,redemptions,defaultCost,feeCents,stats,report,validate};
 });
